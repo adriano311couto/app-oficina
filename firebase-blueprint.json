@@ -1,0 +1,134 @@
+{
+  "entities": {
+    "AppUiConfig": {
+      "title": "AppUiConfig",
+      "description": "Global non-PII interface configuration pushed in real time by the administrator to all installed app instances.",
+      "type": "object",
+      "properties": {
+        "configVersion": {
+          "type": "integer",
+          "description": "Monotonically increasing integer version number incremented on every admin publish."
+        },
+        "appName": {
+          "type": "string",
+          "description": "Displayed platform name (1 to 40 characters)."
+        },
+        "tagline": {
+          "type": "string",
+          "description": "Subtitle / badge text displayed on login and header (0 to 80 characters)."
+        },
+        "primaryColorHex": {
+          "type": "string",
+          "description": "Primary brand color in #RRGGBB hex format."
+        },
+        "secondaryColorHex": {
+          "type": "string",
+          "description": "Secondary accent color in #RRGGBB hex format."
+        },
+        "defaultThemeMode": {
+          "type": "string",
+          "enum": ["SYSTEM", "LIGHT", "DARK"],
+          "description": "Global default theme mode applied across installed apps."
+        },
+        "announcementEnabled": {
+          "type": "boolean",
+          "description": "Whether the global announcement banner is displayed."
+        },
+        "announcementTitle": {
+          "type": "string",
+          "description": "Title of the global announcement banner (0 to 80 characters)."
+        },
+        "announcementMessage": {
+          "type": "string",
+          "description": "Body message of the global announcement banner (0 to 300 characters)."
+        },
+        "announcementSeverity": {
+          "type": "string",
+          "enum": ["INFO", "WARNING", "CRITICAL"],
+          "description": "Visual severity style of the announcement banner."
+        },
+        "maintenanceMode": {
+          "type": "boolean",
+          "description": "When true, displays a maintenance notice screen to non-admin workshop users."
+        },
+        "maintenanceMessage": {
+          "type": "string",
+          "description": "Message displayed during maintenance mode (0 to 300 characters)."
+        },
+        "loginNoticeText": {
+          "type": "string",
+          "description": "Informational text shown on the login screen header (0 to 200 characters)."
+        },
+        "showWorkshopBadge": {
+          "type": "boolean",
+          "description": "Controls visibility of the monthly billing countdown banner inside workshop workspaces."
+        },
+        "lastChangeSummary": {
+          "type": "string",
+          "description": "Human-readable description of the latest interface update pushed to apps (0 to 200 characters)."
+        },
+        "updatedByName": {
+          "type": "string",
+          "description": "Display label of the admin who published the update (0 to 80 characters)."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the admin who published the update."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp; clients must submit FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp; clients must submit FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "configVersion",
+        "appName",
+        "tagline",
+        "primaryColorHex",
+        "secondaryColorHex",
+        "defaultThemeMode",
+        "announcementEnabled",
+        "announcementTitle",
+        "announcementMessage",
+        "announcementSeverity",
+        "maintenanceMode",
+        "maintenanceMessage",
+        "loginNoticeText",
+        "showWorkshopBadge",
+        "lastChangeSummary",
+        "updatedByName",
+        "updatedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Trusted administrator marker document managed server-side.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the administrator."
+        }
+      },
+      "required": ["uid"]
+    }
+  },
+  "firestore": {
+    "/app_config/{configId}": {
+      "schema": { "$ref": "#/entities/AppUiConfig" },
+      "description": "Single global public UI configuration document at /app_config/global broadcast live to all installed app instances; writable exclusively by verified administrators."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Read-own administrator allowlist markers."
+    }
+  }
+}

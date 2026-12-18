@@ -1,0 +1,116 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidHexColor(hex) {
+      return hex is string && hex.size() == 7 && hex.matches('^#[0-9A-Fa-f]{6}$');
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email_verified == true && request.auth.token.email == 'adriano311amanda@gmail.com') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidAppUiConfig(data) {
+      return data.configVersion is int && data.configVersion >= 1 && data.configVersion <= 1000000 &&
+             data.appName is string && data.appName.size() >= 1 && data.appName.size() <= 40 &&
+             data.tagline is string && data.tagline.size() <= 80 &&
+             isValidHexColor(data.primaryColorHex) &&
+             isValidHexColor(data.secondaryColorHex) &&
+             data.defaultThemeMode in ['SYSTEM', 'LIGHT', 'DARK'] &&
+             data.announcementEnabled is bool &&
+             data.announcementTitle is string && data.announcementTitle.size() <= 80 &&
+             data.announcementMessage is string && data.announcementMessage.size() <= 300 &&
+             data.announcementSeverity in ['INFO', 'WARNING', 'CRITICAL'] &&
+             data.maintenanceMode is bool &&
+             data.maintenanceMessage is string && data.maintenanceMessage.size() <= 300 &&
+             data.loginNoticeText is string && data.loginNoticeText.size() <= 200 &&
+             data.showWorkshopBadge is bool &&
+             data.lastChangeSummary is string && data.lastChangeSummary.size() <= 200 &&
+             data.updatedByName is string && data.updatedByName.size() <= 80 &&
+             data.updatedByUid is string && data.updatedByUid.size() >= 1 && data.updatedByUid.size() <= 128 &&
+             data.updatedByUid == request.auth.uid;
+    }
+
+    // Global public non-PII UI configuration broadcast live to all installed app instances.
+    // Only the single document 'global' is readable; collection listing and deletion are denied.
+    // Only verified administrators can create or update the global UI configuration.
+    match /app_config/{configId} {
+      allow get: if isValidId(configId) && configId == 'global';
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(configId) &&
+                       configId == 'global' &&
+                       isAdmin() &&
+                       incoming().keys().hasAll([
+                         'configVersion', 'appName', 'tagline', 'primaryColorHex',
+                         'secondaryColorHex', 'defaultThemeMode', 'announcementEnabled',
+                         'announcementTitle', 'announcementMessage', 'announcementSeverity',
+                         'maintenanceMode', 'maintenanceMessage', 'loginNoticeText',
+                         'showWorkshopBadge', 'lastChangeSummary', 'updatedByName',
+                         'updatedByUid', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'configVersion', 'appName', 'tagline', 'primaryColorHex',
+                         'secondaryColorHex', 'defaultThemeMode', 'announcementEnabled',
+                         'announcementTitle', 'announcementMessage', 'announcementSeverity',
+                         'maintenanceMode', 'maintenanceMessage', 'loginNoticeText',
+                         'showWorkshopBadge', 'lastChangeSummary', 'updatedByName',
+                         'updatedByUid', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidAppUiConfig(incoming()) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+      allow update: if isSignedIn() &&
+                       isValidId(configId) &&
+                       configId == 'global' &&
+                       isValidAppUiConfig(incoming()) &&
+                       isAdmin() &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().configVersion > existing().configVersion &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'configVersion', 'appName', 'tagline', 'primaryColorHex',
+                         'secondaryColorHex', 'defaultThemeMode', 'announcementEnabled',
+                         'announcementTitle', 'announcementMessage', 'announcementSeverity',
+                         'maintenanceMode', 'maintenanceMessage', 'loginNoticeText',
+                         'showWorkshopBadge', 'lastChangeSummary', 'updatedByName',
+                         'updatedByUid', 'updatedAt'
+                       ]);
+
+      allow delete: if false;
+    }
+
+    // Trusted admin marker documents (read-own only, managed outside client SDKs)
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && request.auth.uid == adminUid;
+      allow list, create, update, delete: if false;
+    }
+  }
+}
