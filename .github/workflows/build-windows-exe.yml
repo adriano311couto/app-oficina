@@ -1,0 +1,85 @@
+name: Build AutoGestServer.exe (Windows)
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'desktop_server/**'
+      - '.github/workflows/build-windows-exe.yml'
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows-exe:
+    name: Compilar AutoGestServer.exe
+    runs-on: windows-latest
+
+    steps:
+      - name: Baixar codigo do repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Validar sintaxe de server.py
+        run: python -m py_compile desktop_server/server.py
+
+      - name: Instalar PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyinstaller
+
+      - name: Compilar AutoGestServer.exe (executavel unico)
+        run: |
+          pyinstaller --onefile --name AutoGestServer --console --clean --distpath dist_out --workpath build_out --specpath build_out desktop_server/server.py
+
+      - name: Montar pacote de instalacao para Windows
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release_package | Out-Null
+          Copy-Item "dist_out/AutoGestServer.exe" "release_package/AutoGestServer.exe"
+          Copy-Item "desktop_server/liberar_firewall.bat" "release_package/liberar_firewall.bat"
+          Copy-Item "desktop_server/README_WINDOWS.md" "release_package/README_WINDOWS.md"
+          Copy-Item "desktop_server/start_server.bat" "release_package/start_server.bat"
+          Compress-Archive -Path "release_package/*" -DestinationPath "AutoGestServer-Windows-x64.zip" -Force
+          Get-Item "release_package/AutoGestServer.exe", "AutoGestServer-Windows-x64.zip" | Select-Object Name, Length
+
+      - name: Publicar Artifact para download no GitHub Actions
+        uses: actions/upload-artifact@v4
+        with:
+          name: AutoGestServer-Windows
+          path: |
+            AutoGestServer-Windows-x64.zip
+            release_package/AutoGestServer.exe
+          retention-days: 90
+
+  publish-release:
+    name: Publicar Release (tags v*)
+    needs: build-windows-exe
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Baixar Artifact compilado
+        uses: actions/download-artifact@v4
+        with:
+          name: AutoGestServer-Windows
+          path: release_assets
+
+      - name: Criar GitHub Release com o .exe e ZIP
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          gh release create "$TAG" release_assets/AutoGestServer-Windows-x64.zip release_assets/AutoGestServer.exe \
+            --title "AutoGest Server $TAG" \
+            --notes "Servidor local Windows (.exe) com banco SQLite WAL (autogest_producao.db). Extraia o ZIP, rode liberar_firewall.bat como Administrador e execute AutoGestServer.exe." \
+            --generate-notes
+

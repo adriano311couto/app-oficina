@@ -18,3 +18,14 @@ local.properties
 debug.keystore
 .android-preview/
 *-debug.log
+*.db
+*.db-wal
+*.db-shm
+desktop_server/build/
+desktop_server/dist/
+desktop_server/*.spec
+release_package/
+__pycache__/
+*.pyc
+
+
