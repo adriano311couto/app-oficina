@@ -45,8 +45,11 @@ jobs:
           New-Item -ItemType Directory -Force -Path release_package | Out-Null
           Copy-Item "dist_out/AutoGestServer.exe" "release_package/AutoGestServer.exe"
           Copy-Item "desktop_server/liberar_firewall.bat" "release_package/liberar_firewall.bat"
-          Copy-Item "desktop_server/README_WINDOWS.md" "release_package/README_WINDOWS.md"
+          Copy-Item "desktop_server/backup_banco.bat" "release_package/backup_banco.bat"
+          Copy-Item "desktop_server/criar_atalho_inicializacao.bat" "release_package/criar_atalho_inicializacao.bat"
           Copy-Item "desktop_server/start_server.bat" "release_package/start_server.bat"
+          Copy-Item "desktop_server/README_WINDOWS.md" "release_package/README_WINDOWS.md"
+          Copy-Item "LEIA-ME.md" "release_package/LEIA-ME.md"
           Compress-Archive -Path "release_package/*" -DestinationPath "AutoGestServer-Windows-x64.zip" -Force
           Get-Item "release_package/AutoGestServer.exe", "AutoGestServer-Windows-x64.zip" | Select-Object Name, Length
 
