@@ -11,6 +11,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.net.toUri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -178,7 +179,10 @@ fun ServiceOrderEditorScreen(
   var complaint by remember { mutableStateOf(existingOrder?.order?.customerComplaint.orEmpty()) }
   var diagnosis by remember { mutableStateOf(existingOrder?.order?.technicalDiagnosis.orEmpty()) }
   var notes by remember { mutableStateOf(existingOrder?.order?.notes.orEmpty()) }
-  var generalDiscount by remember { mutableStateOf(if ((existingOrder?.order?.generalDiscount ?: 0.0) > 0) existingOrder!!.order.generalDiscount.toString() else "") }
+  var generalDiscount by remember {
+    val initialDiscount = existingOrder?.order?.generalDiscount ?: 0.0
+    mutableStateOf(if (initialDiscount > 0.0) initialDiscount.toString() else "")
+  }
   var warrantyDays by remember { mutableStateOf((existingOrder?.order?.warrantyDays ?: settings.defaultWarrantyDays).toString()) }
   var warrantyText by remember { mutableStateOf(existingOrder?.order?.warrantyText?.ifBlank { settings.defaultWarrantyText } ?: settings.defaultWarrantyText) }
   var excludeClientPartWarranty by remember { mutableStateOf(existingOrder?.order?.excludeClientPartWarranty ?: true) }
@@ -392,9 +396,9 @@ fun ServiceOrderEditorScreen(
             .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.navigationBars)
             .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
-          if (validationError != null) {
+          validationError?.let { errorText ->
             Text(
-              validationError!!,
+              errorText,
               color = MaterialTheme.colorScheme.error,
               style = MaterialTheme.typography.bodySmall,
               modifier = Modifier.padding(bottom = 6.dp)
@@ -676,12 +680,13 @@ private fun createInspectionPhotoTarget(context: Context, orderNumber: Int): Pai
 
 private fun deleteLocalInspectionPhotoIfOwned(context: Context, uriString: String) {
   runCatching {
-    val parsed = Uri.parse(uriString)
+    val parsed = uriString.toUri()
     val expectedAuthority = "${context.packageName}.fileprovider"
     if (parsed.authority == expectedAuthority) {
       val fileName = parsed.lastPathSegment ?: return@runCatching
-      val candidate = File(File(context.filesDir, "photos"), fileName)
-      if (candidate.exists()) {
+      val photosDir = File(context.filesDir, "photos").canonicalFile
+      val candidate = File(photosDir, fileName).canonicalFile
+      if (candidate.parentFile == photosDir && candidate.exists() && candidate.isFile) {
         candidate.delete()
       }
     }

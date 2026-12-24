@@ -7,6 +7,7 @@ Zero external dependencies required to run; compile to AutoGestServer.exe via bu
 import hashlib
 import hmac
 import json
+import math
 import os
 import secrets
 import socket
@@ -22,6 +23,26 @@ APP_VERSION = "1.0.0"
 DEFAULT_PORT = int(os.environ.get("AUTOGEST_PORT", "8080"))
 SESSION_TTL_SECONDS = 8 * 3600
 MAX_BODY_BYTES = 2 * 1024 * 1024  # 2 MB sync payload cap
+ALLOWED_TABLES = frozenset({"customers", "vehicles", "parts", "service_orders", "financial_transactions"})
+
+
+def _safe_int(val, default: int = 0) -> int:
+    try:
+        if val is None or isinstance(val, bool):
+            return default
+        return int(val)
+    except (TypeError, ValueError):
+        return default
+
+
+def _safe_float(val, default: float = 0.0) -> float:
+    try:
+        if val is None or isinstance(val, bool):
+            return default
+        num = float(val)
+        return num if math.isfinite(num) else default
+    except (TypeError, ValueError):
+        return default
 
 def get_base_dir() -> str:
     if getattr(sys, "frozen", False):
@@ -425,19 +446,21 @@ class AutoGestHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    def _read_json(self) -> dict | None:
+    def _read_json(self) -> tuple[dict | None, bool]:
         try:
             length = int(self.headers.get("Content-Length", "0"))
         except ValueError:
-            return None
-        if length <= 0 or length > MAX_BODY_BYTES:
-            return None
+            return None, False
+        if length > MAX_BODY_BYTES:
+            return None, True
+        if length <= 0:
+            return None, False
         raw = self.rfile.read(length)
         try:
             val = json.loads(raw.decode("utf-8"))
-            return val if isinstance(val, dict) else None
+            return (val if isinstance(val, dict) else None), False
         except Exception:
-            return None
+            return None, False
 
     def _require_auth(self) -> dict | None:
         auth = self.headers.get("Authorization", "")
@@ -447,9 +470,11 @@ class AutoGestHandler(BaseHTTPRequestHandler):
         tok = auth[7:].strip()
         now = time.time()
         with SESSION_LOCK:
+            expired = [k for k, v in SESSIONS.items() if now - v["last_seen"] > SESSION_TTL_SECONDS]
+            for k in expired:
+                SESSIONS.pop(k, None)
             sess = SESSIONS.get(tok)
-            if not sess or now - sess["last_seen"] > SESSION_TTL_SECONDS:
-                SESSIONS.pop(tok, None)
+            if not sess:
                 self._send_json(401, {"message": "Sessão expirada. Entre novamente."})
                 return None
             sess["last_seen"] = now
@@ -483,6 +508,8 @@ class AutoGestHandler(BaseHTTPRequestHandler):
                 conn = get_conn()
                 try:
                     def fetch(tbl, scoped=True):
+                        if tbl not in ALLOWED_TABLES:
+                            return []
                         if is_admin or not scoped:
                             return [dict(r) for r in conn.execute(f"SELECT * FROM {tbl}").fetchall()]
                         return [dict(r) for r in conn.execute(f"SELECT * FROM {tbl} WHERE workshop_id = ?", (wid,)).fetchall()]
@@ -511,7 +538,10 @@ class AutoGestHandler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
 
         if path == "/api/setup-admin":
-            body = self._read_json()
+            body, too_large = self._read_json()
+            if too_large:
+                self._send_json(413, {"message": "Payload muito grande."})
+                return
             if not body:
                 self._send_json(400, {"message": "Dados inválidos."})
                 return
@@ -545,11 +575,17 @@ class AutoGestHandler(BaseHTTPRequestHandler):
             ip = self.address_string()
             now = time.time()
             with FAIL_LOCK:
+                expired_ips = [k for k, (_, until_ts) in LOGIN_FAILS.items() if now >= until_ts]
+                for k in expired_ips:
+                    LOGIN_FAILS.pop(k, None)
                 cnt, until = LOGIN_FAILS.get(ip, (0, 0))
                 if cnt >= 8 and now < until:
                     self._send_json(429, {"message": "Muitas tentativas. Aguarde 1 minuto."})
                     return
-            body = self._read_json()
+            body, too_large = self._read_json()
+            if too_large:
+                self._send_json(413, {"message": "Payload muito grande."})
+                return
             if not body:
                 self._send_json(400, {"message": "Informe usuário e senha."})
                 return
@@ -607,7 +643,10 @@ class AutoGestHandler(BaseHTTPRequestHandler):
             sess = self._require_auth()
             if not sess:
                 return
-            body = self._read_json()
+            body, too_large = self._read_json()
+            if too_large:
+                self._send_json(413, {"message": "Pacote de sincronização excede o limite de 2 MB."})
+                return
             if not body:
                 self._send_json(400, {"message": "Payload de sincronização inválido."})
                 return
@@ -619,8 +658,10 @@ class AutoGestHandler(BaseHTTPRequestHandler):
             with DB_LOCK:
                 conn = get_conn()
                 try:
-                    for w in body.get("workshops", []):
-                        wid = int(w.get("id", 0) or 0)
+                    for w in body.get("workshops", []) if isinstance(body.get("workshops"), list) else []:
+                        if not isinstance(w, dict):
+                            continue
+                        wid = _safe_int(w.get("id"))
                         if wid <= 0 or (not is_admin and wid != user_wid):
                             continue
                         conn.execute(
@@ -632,14 +673,16 @@ class AutoGestHandler(BaseHTTPRequestHandler):
                                  subscription_due_date=excluded.subscription_due_date, active=excluded.active, updated_at=excluded.updated_at""",
                             (wid, str(w.get("tradeName", ""))[:140], str(w.get("cnpj", ""))[:32], str(w.get("phone", ""))[:32],
                              str(w.get("email", ""))[:120], str(w.get("plan", "Profissional"))[:40],
-                             str(w.get("subscriptionStatus", "ATIVO"))[:24], int(w.get("subscriptionDueDate", 0) or 0),
+                             str(w.get("subscriptionStatus", "ATIVO"))[:24], _safe_int(w.get("subscriptionDueDate")),
                              1 if w.get("active", True) else 0, now_ms),
                         )
                         counts["workshops"] += 1
 
-                    for c in body.get("customers", []):
-                        cid = int(c.get("id", 0) or 0)
-                        wid = int(c.get("workshopId", 0) or 0)
+                    for c in body.get("customers", []) if isinstance(body.get("customers"), list) else []:
+                        if not isinstance(c, dict):
+                            continue
+                        cid = _safe_int(c.get("id"))
+                        wid = _safe_int(c.get("workshopId"))
                         if cid <= 0 or wid <= 0 or (not is_admin and wid != user_wid):
                             continue
                         conn.execute(
@@ -654,9 +697,11 @@ class AutoGestHandler(BaseHTTPRequestHandler):
                         )
                         counts["customers"] += 1
 
-                    for v in body.get("vehicles", []):
-                        vid = int(v.get("id", 0) or 0)
-                        wid = int(v.get("workshopId", 0) or 0)
+                    for v in body.get("vehicles", []) if isinstance(body.get("vehicles"), list) else []:
+                        if not isinstance(v, dict):
+                            continue
+                        vid = _safe_int(v.get("id"))
+                        wid = _safe_int(v.get("workshopId"))
                         if vid <= 0 or wid <= 0 or (not is_admin and wid != user_wid):
                             continue
                         conn.execute(
@@ -666,16 +711,18 @@ class AutoGestHandler(BaseHTTPRequestHandler):
                                  plate=excluded.plate, brand=excluded.brand, model=excluded.model, year=excluded.year,
                                  color=excluded.color, fuel_type=excluded.fuel_type, current_km=excluded.current_km,
                                  chassis=excluded.chassis, renavam=excluded.renavam, updated_at=excluded.updated_at""",
-                            (vid, wid, int(v.get("customerId", 0) or 0), str(v.get("plate", ""))[:16],
+                            (vid, wid, _safe_int(v.get("customerId")), str(v.get("plate", ""))[:16],
                              str(v.get("brand", ""))[:60], str(v.get("model", ""))[:80], str(v.get("year", ""))[:10],
-                             str(v.get("color", ""))[:40], str(v.get("fuelType", ""))[:30], int(v.get("currentKm", 0) or 0),
+                             str(v.get("color", ""))[:40], str(v.get("fuelType", ""))[:30], _safe_int(v.get("currentKm")),
                              str(v.get("chassis", ""))[:40], str(v.get("renavam", ""))[:30], now_ms),
                         )
                         counts["vehicles"] += 1
 
-                    for p in body.get("parts", []):
-                        pid = int(p.get("id", 0) or 0)
-                        wid = int(p.get("workshopId", 0) or 0)
+                    for p in body.get("parts", []) if isinstance(body.get("parts"), list) else []:
+                        if not isinstance(p, dict):
+                            continue
+                        pid = _safe_int(p.get("id"))
+                        wid = _safe_int(p.get("workshopId"))
                         if pid <= 0 or wid <= 0 or (not is_admin and wid != user_wid):
                             continue
                         conn.execute(
@@ -688,14 +735,16 @@ class AutoGestHandler(BaseHTTPRequestHandler):
                                  current_stock=excluded.current_stock, min_stock=excluded.min_stock, updated_at=excluded.updated_at""",
                             (pid, wid, str(p.get("sku", ""))[:60], str(p.get("name", ""))[:140], str(p.get("category", ""))[:60],
                              str(p.get("brandApplication", ""))[:120], str(p.get("unit", "UN"))[:12],
-                             float(p.get("costPrice", 0) or 0), float(p.get("salePrice", 0) or 0),
-                             float(p.get("currentStock", 0) or 0), float(p.get("minStock", 0) or 0), now_ms),
+                             _safe_float(p.get("costPrice")), _safe_float(p.get("salePrice")),
+                             _safe_float(p.get("currentStock")), _safe_float(p.get("minStock")), now_ms),
                         )
                         counts["parts"] += 1
 
-                    for o in body.get("orders", []):
-                        oid = int(o.get("id", 0) or 0)
-                        wid = int(o.get("workshopId", 0) or 0)
+                    for o in body.get("orders", []) if isinstance(body.get("orders"), list) else []:
+                        if not isinstance(o, dict):
+                            continue
+                        oid = _safe_int(o.get("id"))
+                        wid = _safe_int(o.get("workshopId"))
                         if oid <= 0 or wid <= 0 or (not is_admin and wid != user_wid):
                             continue
                         conn.execute(
@@ -705,18 +754,20 @@ class AutoGestHandler(BaseHTTPRequestHandler):
                                  status=excluded.status, entry_km=excluded.entry_km,
                                  customer_complaint=excluded.customer_complaint, technical_diagnosis=excluded.technical_diagnosis,
                                  general_discount=excluded.general_discount, notes=excluded.notes, total=excluded.total, updated_at=excluded.updated_at""",
-                            (oid, wid, int(o.get("orderNumber", 0) or 0), int(o.get("customerId", 0) or 0),
-                             int(o.get("vehicleId", 0) or 0), str(o.get("status", "ORCAMENTO"))[:32],
-                             int(o.get("entryKm", 0) or 0), int(o.get("entryDate", 0) or 0),
+                            (oid, wid, _safe_int(o.get("orderNumber")), _safe_int(o.get("customerId")),
+                             _safe_int(o.get("vehicleId")), str(o.get("status", "ORCAMENTO"))[:32],
+                             _safe_int(o.get("entryKm")), _safe_int(o.get("entryDate")),
                              str(o.get("customerComplaint", ""))[:500], str(o.get("technicalDiagnosis", ""))[:500],
-                             float(o.get("generalDiscount", 0) or 0), str(o.get("notes", ""))[:500],
-                             float(o.get("total", 0) or 0), now_ms),
+                             _safe_float(o.get("generalDiscount")), str(o.get("notes", ""))[:500],
+                             _safe_float(o.get("total")), now_ms),
                         )
                         counts["orders"] += 1
 
-                    for tx in body.get("transactions", []):
-                        tid = int(tx.get("id", 0) or 0)
-                        wid = int(tx.get("workshopId", 0) or 0)
+                    for tx in body.get("transactions", []) if isinstance(body.get("transactions"), list) else []:
+                        if not isinstance(tx, dict):
+                            continue
+                        tid = _safe_int(tx.get("id"))
+                        wid = _safe_int(tx.get("workshopId"))
                         if tid <= 0 or wid <= 0 or (not is_admin and wid != user_wid):
                             continue
                         conn.execute(
@@ -727,7 +778,7 @@ class AutoGestHandler(BaseHTTPRequestHandler):
                                  status=excluded.status, amount=excluded.amount, due_date=excluded.due_date, timestamp=excluded.timestamp""",
                             (tid, wid, str(tx.get("description", ""))[:180], str(tx.get("category", ""))[:60],
                              str(tx.get("type", "RECEITA"))[:20], str(tx.get("status", "PENDENTE"))[:20],
-                             float(tx.get("amount", 0) or 0), int(tx.get("dueDate", 0) or 0), int(tx.get("timestamp", 0) or 0)),
+                             _safe_float(tx.get("amount")), _safe_int(tx.get("dueDate")), _safe_int(tx.get("timestamp"))),
                         )
                         counts["transactions"] += 1
 

@@ -9,6 +9,8 @@ import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import android.widget.Toast
 import androidx.core.content.FileProvider
+import androidx.core.graphics.toColorInt
+import androidx.core.net.toUri
 import com.example.data.RecoveryChannel
 import com.example.data.local.CustomerEntity
 import com.example.data.local.JsonCodec
@@ -291,7 +293,7 @@ object ExportHelper {
     return when (channel) {
       RecoveryChannel.EMAIL -> {
         val intent = Intent(Intent.ACTION_SENDTO).apply {
-          data = Uri.parse("mailto:${Uri.encode(destination)}")
+          data = "mailto:${Uri.encode(destination)}".toUri()
           putExtra(Intent.EXTRA_EMAIL, arrayOf(destination))
           putExtra(Intent.EXTRA_SUBJECT, "Código de recuperação — AutoGest")
           putExtra(Intent.EXTRA_TEXT, message)
@@ -301,14 +303,14 @@ object ExportHelper {
       RecoveryChannel.SMS -> {
         val digits = destination.filter { it.isDigit() }
         val intent = Intent(Intent.ACTION_SENDTO).apply {
-          data = Uri.parse("smsto:$digits")
+          data = "smsto:$digits".toUri()
           putExtra("sms_body", message)
         }
         runCatching { context.startActivity(intent); true }.getOrDefault(false)
       }
       RecoveryChannel.WHATSAPP -> {
         val cleanPhone = destination.filter { it.isDigit() }
-        val waUri = Uri.parse("https://wa.me/${Formatters.whatsappDigits(cleanPhone)}?text=${Uri.encode(message)}")
+        val waUri = "https://wa.me/${Formatters.whatsappDigits(cleanPhone)}?text=${Uri.encode(message)}".toUri()
         val waPackages = listOf("com.whatsapp", "com.whatsapp.w4b")
         for (pkg in waPackages) {
           val direct = Intent(Intent.ACTION_VIEW, waUri).apply { setPackage(pkg) }
@@ -323,7 +325,7 @@ object ExportHelper {
     val cleanPhone = phone?.filter { it.isDigit() }.orEmpty()
     val hasPhone = cleanPhone.length >= 10
     val waUri = if (hasPhone) {
-      Uri.parse("https://wa.me/${Formatters.whatsappDigits(cleanPhone)}?text=${Uri.encode(message)}")
+      "https://wa.me/${Formatters.whatsappDigits(cleanPhone)}?text=${Uri.encode(message)}".toUri()
     } else null
 
     val waPackages = listOf("com.whatsapp", "com.whatsapp.w4b")
@@ -382,37 +384,37 @@ object ExportHelper {
       var page = pdf.startPage(pageInfo)
       var canvas = page.canvas
 
-      val headerBarPaint = Paint().apply { color = Color.parseColor("#0F172A") }
-      val accentBarPaint = Paint().apply { color = Color.parseColor("#059669") }
+      val headerBarPaint = Paint().apply { color = "#0F172A".toColorInt() }
+      val accentBarPaint = Paint().apply { color = "#059669".toColorInt() }
       val whiteTitle = Paint().apply {
         color = Color.WHITE
         textSize = 17f
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
       }
       val whiteSub = Paint().apply {
-        color = Color.parseColor("#CBD5E1")
+        color = "#CBD5E1".toColorInt()
         textSize = 9.5f
       }
       val boldPaint = Paint().apply {
-        color = Color.parseColor("#0F172A")
+        color = "#0F172A".toColorInt()
         textSize = 10.5f
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
       }
       val bodyPaint = Paint().apply {
-        color = Color.parseColor("#1E293B")
+        color = "#1E293B".toColorInt()
         textSize = 10f
       }
       val mutedPaint = Paint().apply {
-        color = Color.parseColor("#64748B")
+        color = "#64748B".toColorInt()
         textSize = 9f
       }
       val accentPaint = Paint().apply {
-        color = Color.parseColor("#059669")
+        color = "#059669".toColorInt()
         textSize = 11.5f
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
       }
       val linePaint = Paint().apply {
-        color = Color.parseColor("#CBD5E1")
+        color = "#CBD5E1".toColorInt()
         strokeWidth = 1f
       }
 
@@ -422,7 +424,7 @@ object ExportHelper {
         canvas.drawText(settings.tradeName, 36f, 36f, whiteTitle)
         canvas.drawText("CNPJ: ${settings.cnpj} • ${Formatters.formatPhone(settings.phone)}", 36f, 54f, whiteSub)
         canvas.drawText(settings.address, 36f, 70f, whiteSub)
-        canvas.drawText("RELATÓRIO DO CLIENTE", 390f, 40f, Paint(whiteTitle).apply { textSize = 12f; color = Color.parseColor("#34D399") })
+        canvas.drawText("RELATÓRIO DO CLIENTE", 390f, 40f, Paint(whiteTitle).apply { textSize = 12f; color = "#34D399".toColorInt() })
         canvas.drawText(periodLabel, 390f, 58f, whiteSub)
       }
 
@@ -509,7 +511,7 @@ object ExportHelper {
             y = drawWrappedText(canvas, itemsLine, 44f, y, 505f, mutedPaint)
           }
           y += 8f
-          canvas.drawLine(36f, y, 559f, y, Paint(linePaint).apply { color = Color.parseColor("#E2E8F0") })
+          canvas.drawLine(36f, y, 559f, y, Paint(linePaint).apply { color = "#E2E8F0".toColorInt() })
           y += 14f
         }
       }
@@ -568,32 +570,32 @@ object ExportHelper {
       val canvas = page.canvas
 
       val titlePaint = Paint().apply {
-        color = Color.parseColor("#0F172A")
+        color = "#0F172A".toColorInt()
         textSize = 18f
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
       }
       val orangePaint = Paint().apply {
-        color = Color.parseColor("#EA580C")
+        color = "#EA580C".toColorInt()
         textSize = 12f
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
       }
-      val headerBarPaint = Paint().apply { color = Color.parseColor("#0F172A") }
-      val accentBarPaint = Paint().apply { color = Color.parseColor("#EA580C") }
+      val headerBarPaint = Paint().apply { color = "#0F172A".toColorInt() }
+      val accentBarPaint = Paint().apply { color = "#EA580C".toColorInt() }
       val bodyPaint = Paint().apply {
-        color = Color.parseColor("#1E293B")
+        color = "#1E293B".toColorInt()
         textSize = 10.5f
       }
       val mutedPaint = Paint().apply {
-        color = Color.parseColor("#64748B")
+        color = "#64748B".toColorInt()
         textSize = 9.5f
       }
       val boldPaint = Paint().apply {
-        color = Color.parseColor("#0F172A")
+        color = "#0F172A".toColorInt()
         textSize = 10.5f
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
       }
       val linePaint = Paint().apply {
-        color = Color.parseColor("#CBD5E1")
+        color = "#CBD5E1".toColorInt()
         strokeWidth = 1f
       }
 
@@ -601,12 +603,12 @@ object ExportHelper {
       canvas.drawRect(0f, 0f, 595f, 88f, headerBarPaint)
       canvas.drawRect(0f, 88f, 595f, 94f, accentBarPaint)
       val whiteTitle = Paint(titlePaint).apply { color = Color.WHITE }
-      val whiteSub = Paint(mutedPaint).apply { color = Color.parseColor("#CBD5E1") }
+      val whiteSub = Paint(mutedPaint).apply { color = "#CBD5E1".toColorInt() }
 
       canvas.drawText(settings.tradeName, 36f, 38f, whiteTitle)
       canvas.drawText("CNPJ: ${settings.cnpj} • ${Formatters.formatPhone(settings.phone)}", 36f, 56f, whiteSub)
       canvas.drawText(settings.address, 36f, 72f, whiteSub)
-      canvas.drawText("OS #${full.order.orderNumber}", 480f, 44f, Paint(whiteTitle).apply { textSize = 20f; color = Color.parseColor("#F97316") })
+      canvas.drawText("OS #${full.order.orderNumber}", 480f, 44f, Paint(whiteTitle).apply { textSize = 20f; color = "#F97316".toColorInt() })
 
       var y = 122f
       val status = runCatching { OsStatus.valueOf(full.order.status) }.getOrDefault(OsStatus.ORCAMENTO)
@@ -769,32 +771,32 @@ object ExportHelper {
         else -> "#059669"
       }
 
-      val headerPaint = Paint().apply { color = Color.parseColor("#0F172A") }
-      val accentPaint = Paint().apply { color = Color.parseColor(accentHex) }
+      val headerPaint = Paint().apply { color = "#0F172A".toColorInt() }
+      val accentPaint = Paint().apply { color = accentHex.toColorInt() }
       val whiteTitle = Paint().apply {
         color = Color.WHITE
         textSize = 20f
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
       }
       val whiteSub = Paint().apply {
-        color = Color.parseColor("#CBD5E1")
+        color = "#CBD5E1".toColorInt()
         textSize = 10f
       }
       val boldPaint = Paint().apply {
-        color = Color.parseColor("#0F172A")
+        color = "#0F172A".toColorInt()
         textSize = 12f
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
       }
       val bodyPaint = Paint().apply {
-        color = Color.parseColor("#1E293B")
+        color = "#1E293B".toColorInt()
         textSize = 11f
       }
       val mutedPaint = Paint().apply {
-        color = Color.parseColor("#64748B")
+        color = "#64748B".toColorInt()
         textSize = 9.5f
       }
       val linePaint = Paint().apply {
-        color = Color.parseColor("#CBD5E1")
+        color = "#CBD5E1".toColorInt()
         strokeWidth = 1f
       }
 
@@ -802,7 +804,7 @@ object ExportHelper {
       canvas.drawRect(0f, 92f, 595f, 99f, accentPaint)
       canvas.drawText("AUTOGEST MULTI-OFICINAS", 36f, 40f, whiteTitle)
       canvas.drawText("NOTA DE COBRANÇA / MENSALIDADE DO APLICATIVO", 36f, 62f, whiteSub)
-      canvas.drawText(workshop.invoiceCode(), 465f, 44f, Paint(whiteTitle).apply { textSize = 18f; color = Color.parseColor("#F97316") })
+      canvas.drawText(workshop.invoiceCode(), 465f, 44f, Paint(whiteTitle).apply { textSize = 18f; color = "#F97316".toColorInt() })
       canvas.drawText("Emitida em ${Formatters.date(System.currentTimeMillis())}", 435f, 64f, whiteSub)
 
       var y = 138f
@@ -822,13 +824,13 @@ object ExportHelper {
       y += 20f
       canvas.drawText("Descrição: Licença mensal de uso do aplicativo AutoGest (Plano ${workshop.plan})", 36f, y, bodyPaint); y += 18f
       canvas.drawText("Última Renovação: ${if (workshop.lastRenewedAt > 0L) Formatters.date(workshop.lastRenewedAt) else "-"}", 36f, y, bodyPaint); y += 18f
-      canvas.drawText("Vencimento: ${Formatters.date(workshop.subscriptionDueDate)}  (${workshop.subscriptionStatusLabel()})", 36f, y, Paint(boldPaint).apply { color = Color.parseColor(accentHex) }); y += 30f
+      canvas.drawText("Vencimento: ${Formatters.date(workshop.subscriptionDueDate)}  (${workshop.subscriptionStatusLabel()})", 36f, y, Paint(boldPaint).apply { color = accentHex.toColorInt() }); y += 30f
 
       // Total Box
-      val boxPaint = Paint().apply { color = Color.parseColor("#F1F5F9") }
+      val boxPaint = Paint().apply { color = "#F1F5F9".toColorInt() }
       canvas.drawRect(36f, y, 559f, y + 66f, boxPaint)
       canvas.drawText("VALOR MENSAL PARA RENOVAÇÃO / REATIVAÇÃO", 54f, y + 26f, mutedPaint)
-      canvas.drawText("${Formatters.brl(workshop.monthlyFee)} / mês", 54f, y + 50f, Paint(boldPaint).apply { textSize = 20f; color = Color.parseColor(accentHex) })
+      canvas.drawText("${Formatters.brl(workshop.monthlyFee)} / mês", 54f, y + 50f, Paint(boldPaint).apply { textSize = 20f; color = accentHex.toColorInt() })
       y += 96f
 
       y = drawWrappedText(
@@ -916,41 +918,41 @@ object ExportHelper {
       var page = pdf.startPage(pageInfo)
       var canvas = page.canvas
 
-      val headerBarPaint = Paint().apply { color = Color.parseColor("#0F172A") }
-      val accentBarPaint = Paint().apply { color = Color.parseColor("#DC2626") }
+      val headerBarPaint = Paint().apply { color = "#0F172A".toColorInt() }
+      val accentBarPaint = Paint().apply { color = "#DC2626".toColorInt() }
       val whiteTitle = Paint().apply {
         color = Color.WHITE
         textSize = 18f
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
       }
       val whiteSub = Paint().apply {
-        color = Color.parseColor("#CBD5E1")
+        color = "#CBD5E1".toColorInt()
         textSize = 9.5f
       }
       val redAccent = Paint().apply {
-        color = Color.parseColor("#DC2626")
+        color = "#DC2626".toColorInt()
         textSize = 12f
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
       }
       val boldPaint = Paint().apply {
-        color = Color.parseColor("#0F172A")
+        color = "#0F172A".toColorInt()
         textSize = 10.5f
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
       }
       val bodyPaint = Paint().apply {
-        color = Color.parseColor("#1E293B")
+        color = "#1E293B".toColorInt()
         textSize = 10.5f
       }
       val mutedPaint = Paint().apply {
-        color = Color.parseColor("#64748B")
+        color = "#64748B".toColorInt()
         textSize = 9.5f
       }
       val linePaint = Paint().apply {
-        color = Color.parseColor("#CBD5E1")
+        color = "#CBD5E1".toColorInt()
         strokeWidth = 1f
       }
-      val boxPaint = Paint().apply { color = Color.parseColor("#F1F5F9") }
-      val totalBoxPaint = Paint().apply { color = Color.parseColor("#FEF2F2") }
+      val boxPaint = Paint().apply { color = "#F1F5F9".toColorInt() }
+      val totalBoxPaint = Paint().apply { color = "#FEF2F2".toColorInt() }
 
       fun drawHeader() {
         canvas.drawRect(0f, 0f, 595f, 88f, headerBarPaint)
@@ -958,7 +960,7 @@ object ExportHelper {
         canvas.drawText(settings.tradeName, 36f, 36f, whiteTitle)
         canvas.drawText("CNPJ: ${settings.cnpj.ifBlank { "-" }} • ${Formatters.formatPhone(settings.phone)}", 36f, 54f, whiteSub)
         canvas.drawText(settings.address, 36f, 70f, whiteSub)
-        canvas.drawText("SOCORRO", 455f, 34f, Paint(whiteTitle).apply { textSize = 13f; color = Color.parseColor("#FCA5A5") })
+        canvas.drawText("SOCORRO", 455f, 34f, Paint(whiteTitle).apply { textSize = 13f; color = "#FCA5A5".toColorInt() })
         canvas.drawText("#SOC-${order.rescueNumber}", 455f, 58f, Paint(whiteTitle).apply { textSize = 19f; color = Color.WHITE })
       }
 
@@ -1010,7 +1012,7 @@ object ExportHelper {
       canvas.drawLine(48f, by - 6f, 547f, by - 6f, linePaint)
       by += 6f
       canvas.drawText("Total KM Rodado: ${Formatters.qty(order.totalKm)} km", 48f, by, boldPaint)
-      canvas.drawText(Formatters.brl(order.displacementTotal), 468f, by, Paint(boldPaint).apply { color = Color.parseColor("#DC2626") })
+      canvas.drawText(Formatters.brl(order.displacementTotal), 468f, by, Paint(boldPaint).apply { color = "#DC2626".toColorInt() })
       y += dispBoxHeight + 18f
 
       // Parts Table

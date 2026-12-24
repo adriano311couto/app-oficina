@@ -26,6 +26,9 @@ interface WorkshopDao {
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun insertWorkshop(workshop: WorkshopEntity): Long
 
+  @Insert(onConflict = OnConflictStrategy.IGNORE)
+  suspend fun insertWorkshopIgnore(workshop: WorkshopEntity): Long
+
   @Update
   suspend fun updateWorkshop(workshop: WorkshopEntity)
 
@@ -79,6 +82,9 @@ interface WorkshopDao {
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun insertCustomer(customer: CustomerEntity): Long
 
+  @Insert(onConflict = OnConflictStrategy.IGNORE)
+  suspend fun insertCustomerIgnore(customer: CustomerEntity): Long
+
   @Update
   suspend fun updateCustomer(customer: CustomerEntity)
 
@@ -103,6 +109,9 @@ interface WorkshopDao {
 
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun insertVehicle(vehicle: VehicleEntity): Long
+
+  @Insert(onConflict = OnConflictStrategy.IGNORE)
+  suspend fun insertVehicleIgnore(vehicle: VehicleEntity): Long
 
   @Update
   suspend fun updateVehicle(vehicle: VehicleEntity)
@@ -131,6 +140,9 @@ interface WorkshopDao {
 
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun insertPart(part: PartEntity): Long
+
+  @Insert(onConflict = OnConflictStrategy.IGNORE)
+  suspend fun insertPartIgnore(part: PartEntity): Long
 
   @Update
   suspend fun updatePart(part: PartEntity)
@@ -201,6 +213,9 @@ interface WorkshopDao {
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun insertServiceOrder(order: ServiceOrderEntity): Long
 
+  @Insert(onConflict = OnConflictStrategy.IGNORE)
+  suspend fun insertServiceOrderIgnore(order: ServiceOrderEntity): Long
+
   @Update
   suspend fun updateServiceOrder(order: ServiceOrderEntity)
 
@@ -247,6 +262,9 @@ interface WorkshopDao {
 
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun insertTransaction(tx: FinancialTransactionEntity): Long
+
+  @Insert(onConflict = OnConflictStrategy.IGNORE)
+  suspend fun insertTransactionIgnore(tx: FinancialTransactionEntity): Long
 
   @Update
   suspend fun updateTransaction(tx: FinancialTransactionEntity)

@@ -6,6 +6,8 @@ plugins {
   alias(libs.plugins.google.devtools.ksp)
   alias(libs.plugins.secrets)
   alias(libs.plugins.google.services)
+  alias(libs.plugins.androidx.room)
+  id("jacoco")
 }
 
 android {
@@ -64,10 +66,25 @@ android {
     buildConfig = true
   }
   testOptions { unitTests { isIncludeAndroidResources = true } }
+  lint {
+    abortOnError = true
+    warningsAsErrors = false
+    htmlReport = true
+    xmlReport = true
+  }
   dependenciesInfo {
     includeInApk = false
     includeInBundle = true
   }
+}
+
+room {
+  schemaDirectory("$projectDir/schemas")
+}
+
+composeCompiler {
+  reportsDestination = layout.buildDirectory.dir("compose_compiler")
+  metricsDestination = layout.buildDirectory.dir("compose_compiler")
 }
 
 // Configure the Secrets Gradle Plugin to use .env and .env.example files

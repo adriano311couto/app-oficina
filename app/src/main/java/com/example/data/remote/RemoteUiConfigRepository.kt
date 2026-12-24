@@ -2,6 +2,7 @@ package com.example.data.remote
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import com.example.R
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
@@ -56,7 +57,7 @@ class RemoteUiConfigRepository(
   }
 
   private fun saveCachedConfig(config: AppUiConfig, updatedMillis: Long?) {
-    prefs.edit().apply {
+    prefs.edit {
       putInt(KEY_VERSION, config.configVersion)
       putString(KEY_APP_NAME, config.appName)
       putString(KEY_TAGLINE, config.tagline)
@@ -75,7 +76,7 @@ class RemoteUiConfigRepository(
       putString(KEY_UPDATED_BY, config.updatedByName)
       putString(KEY_UPDATED_BY_UID, config.updatedByUid)
       if (updatedMillis != null) putLong(KEY_UPDATED_AT_MILLIS, updatedMillis)
-    }.apply()
+    }
   }
 
   fun getCachedUpdatedAtMillis(): Long? =

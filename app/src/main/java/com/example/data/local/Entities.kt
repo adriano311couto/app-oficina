@@ -1,6 +1,7 @@
 package com.example.data.local
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
 @Entity(tableName = "workshops")
@@ -100,7 +101,14 @@ data class WorkshopEntity(
     )
 }
 
-@Entity(tableName = "users")
+@Entity(
+  tableName = "users",
+  indices = [
+    Index("workshopId"),
+    Index("teamId"),
+    Index("username")
+  ]
+)
 data class UserEntity(
   @PrimaryKey(autoGenerate = true) val id: Long = 0,
   val workshopId: Long? = null, // null apenas para SUPER_ADMIN
@@ -125,7 +133,10 @@ data class UserEntity(
   val lastLoginAt: Long? = null
 )
 
-@Entity(tableName = "customers")
+@Entity(
+  tableName = "customers",
+  indices = [Index("workshopId")]
+)
 data class CustomerEntity(
   @PrimaryKey(autoGenerate = true) val id: Long = 0,
   val workshopId: Long = 1L,
@@ -139,7 +150,10 @@ data class CustomerEntity(
   val createdAt: Long = System.currentTimeMillis()
 )
 
-@Entity(tableName = "vehicles")
+@Entity(
+  tableName = "vehicles",
+  indices = [Index("workshopId"), Index("customerId")]
+)
 data class VehicleEntity(
   @PrimaryKey(autoGenerate = true) val id: Long = 0,
   val workshopId: Long = 1L,
@@ -156,7 +170,10 @@ data class VehicleEntity(
   val createdAt: Long = System.currentTimeMillis()
 )
 
-@Entity(tableName = "parts")
+@Entity(
+  tableName = "parts",
+  indices = [Index("workshopId")]
+)
 data class PartEntity(
   @PrimaryKey(autoGenerate = true) val id: Long = 0,
   val workshopId: Long = 1L,
@@ -172,7 +189,10 @@ data class PartEntity(
   val updatedAt: Long = System.currentTimeMillis()
 )
 
-@Entity(tableName = "stock_movements")
+@Entity(
+  tableName = "stock_movements",
+  indices = [Index("workshopId"), Index("partId"), Index("serviceOrderId")]
+)
 data class StockMovementEntity(
   @PrimaryKey(autoGenerate = true) val id: Long = 0,
   val workshopId: Long = 1L,
@@ -185,7 +205,10 @@ data class StockMovementEntity(
   val performedByName: String = ""
 )
 
-@Entity(tableName = "mechanics")
+@Entity(
+  tableName = "mechanics",
+  indices = [Index("workshopId")]
+)
 data class MechanicEntity(
   @PrimaryKey(autoGenerate = true) val id: Long = 0,
   val workshopId: Long = 1L,
@@ -200,7 +223,10 @@ data class MechanicEntity(
   val createdAt: Long = System.currentTimeMillis()
 )
 
-@Entity(tableName = "service_orders")
+@Entity(
+  tableName = "service_orders",
+  indices = [Index("workshopId"), Index("customerId"), Index("vehicleId"), Index("mechanicId")]
+)
 data class ServiceOrderEntity(
   @PrimaryKey(autoGenerate = true) val id: Long = 0,
   val workshopId: Long = 1L,
@@ -228,7 +254,10 @@ data class ServiceOrderEntity(
   val updatedAt: Long = System.currentTimeMillis()
 )
 
-@Entity(tableName = "service_order_items")
+@Entity(
+  tableName = "service_order_items",
+  indices = [Index("workshopId"), Index("orderId"), Index("partId")]
+)
 data class ServiceOrderItemEntity(
   @PrimaryKey(autoGenerate = true) val id: Long = 0,
   val workshopId: Long = 1L,
@@ -245,7 +274,10 @@ data class ServiceOrderItemEntity(
     get() = ((quantity * unitPrice) - discount).coerceAtLeast(0.0)
 }
 
-@Entity(tableName = "financial_transactions")
+@Entity(
+  tableName = "financial_transactions",
+  indices = [Index("workshopId"), Index("serviceOrderId")]
+)
 data class FinancialTransactionEntity(
   @PrimaryKey(autoGenerate = true) val id: Long = 0,
   val workshopId: Long = 1L,
@@ -261,7 +293,10 @@ data class FinancialTransactionEntity(
   val timestamp: Long = System.currentTimeMillis()
 )
 
-@Entity(tableName = "appointments")
+@Entity(
+  tableName = "appointments",
+  indices = [Index("workshopId"), Index("customerId"), Index("vehicleId")]
+)
 data class AppointmentEntity(
   @PrimaryKey(autoGenerate = true) val id: Long = 0,
   val workshopId: Long = 1L,
@@ -365,7 +400,10 @@ object RescuePartCodec {
   }
 }
 
-@Entity(tableName = "rescue_orders")
+@Entity(
+  tableName = "rescue_orders",
+  indices = [Index("workshopId")]
+)
 data class RescueOrderEntity(
   @PrimaryKey(autoGenerate = true) val id: Long = 0,
   val workshopId: Long = 1L,
@@ -410,7 +448,10 @@ data class RescueOrderEntity(
     get() = displacementTotal + partsTotal + laborCost.coerceAtLeast(0.0)
 }
 
-@Entity(tableName = "teams")
+@Entity(
+  tableName = "teams",
+  indices = [Index("workshopId")]
+)
 data class TeamEntity(
   @PrimaryKey(autoGenerate = true) val id: Long = 0,
   val workshopId: Long = 1L,
@@ -422,7 +463,10 @@ data class TeamEntity(
   val createdAt: Long = System.currentTimeMillis()
 )
 
-@Entity(tableName = "approval_requests")
+@Entity(
+  tableName = "approval_requests",
+  indices = [Index("workshopId"), Index("relatedOrderId")]
+)
 data class ApprovalRequestEntity(
   @PrimaryKey(autoGenerate = true) val id: Long = 0,
   val workshopId: Long = 1L,
@@ -441,7 +485,10 @@ data class ApprovalRequestEntity(
   val reviewedAt: Long? = null
 )
 
-@Entity(tableName = "audit_logs")
+@Entity(
+  tableName = "audit_logs",
+  indices = [Index("workshopId"), Index("timestamp")]
+)
 data class AuditLogEntity(
   @PrimaryKey(autoGenerate = true) val id: Long = 0,
   val workshopId: Long? = null,

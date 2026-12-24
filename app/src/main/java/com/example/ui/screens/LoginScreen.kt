@@ -610,7 +610,7 @@ private fun PasswordRecoveryDialog(
             }
           }
         } else {
-          val active = payload!!
+          val active = payload ?: return@Column
           Surface(
             color = if (dispatchOpened == false) AmberWarn.copy(alpha = 0.14f) else EmeraldOk.copy(alpha = 0.12f),
             shape = RoundedCornerShape(12.dp),

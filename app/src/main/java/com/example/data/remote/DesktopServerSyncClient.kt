@@ -1,11 +1,15 @@
 package com.example.data.remote
 
 import android.content.Context
+import androidx.core.content.edit
 import com.example.data.WorkshopRepository
 import com.example.data.local.CustomerEntity
+import com.example.data.local.FinancialTransactionEntity
 import com.example.data.local.PartEntity
+import com.example.data.local.ServiceOrderEntity
 import com.example.data.local.VehicleEntity
 import com.example.data.local.WorkshopEntity
+import com.example.data.model.PaymentMethod
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -61,7 +65,7 @@ class DesktopServerSyncClient(
 
   fun updateServerUrl(raw: String) {
     val clean = raw.trim()
-    prefs.edit().putString(KEY_URL, clean).apply()
+    prefs.edit { putString(KEY_URL, clean) }
     if (clean != _state.value.serverUrl) {
       sessionToken = null
       _state.value = _state.value.copy(
@@ -101,7 +105,7 @@ class DesktopServerSyncClient(
       )
       return
     }
-    prefs.edit().putString(KEY_URL, base).apply()
+    prefs.edit { putString(KEY_URL, base) }
     _state.value = _state.value.copy(serverUrl = base, isBusy = true, statusMessage = null, isError = false)
 
     val result = withContext(Dispatchers.IO) {
@@ -313,19 +317,18 @@ class DesktopServerSyncClient(
           throw IllegalStateException(msg)
         }
 
-        // 3. Pull desktop SQLite -> local Room (additive upsert only; never deletes!)
+        // 3. Pull desktop SQLite -> local Room (additive INSERT OR IGNORE only; never overwrites or deletes!)
         val pullRes = httpRequest("GET", "$base/api/sync/pull", null, token)
         var pulledCount = 0
         if (pullRes.code in 200..299 && pullRes.json != null) {
           val localCustIds = repository.allCustomersGlobal.first().map { it.id }.toSet()
           val remoteCusts = pullRes.json.optJSONArray("customers") ?: JSONArray()
           for (i in 0 until remoteCusts.length()) {
-            val c = remoteCusts.getJSONObject(i)
+            val c = remoteCusts.optJSONObject(i) ?: continue
             val id = c.optLong("id", 0L)
             val wid = c.optLong("workshop_id", 0L)
             if (id > 0L && wid > 0L && id !in localCustIds && (isSuperAdmin || wid == activeWorkshopId)) {
-              repository.saveCustomer(
-                wid,
+              val inserted = repository.importCustomerFromSync(
                 CustomerEntity(
                   id = id,
                   workshopId = wid,
@@ -338,19 +341,18 @@ class DesktopServerSyncClient(
                   notes = c.optString("notes", "")
                 )
               )
-              pulledCount++
+              if (inserted) pulledCount++
             }
           }
 
           val localVehIds = repository.allVehiclesGlobal.first().map { it.id }.toSet()
           val remoteVehs = pullRes.json.optJSONArray("vehicles") ?: JSONArray()
           for (i in 0 until remoteVehs.length()) {
-            val v = remoteVehs.getJSONObject(i)
+            val v = remoteVehs.optJSONObject(i) ?: continue
             val id = v.optLong("id", 0L)
             val wid = v.optLong("workshop_id", 0L)
             if (id > 0L && wid > 0L && id !in localVehIds && (isSuperAdmin || wid == activeWorkshopId)) {
-              repository.saveVehicle(
-                wid,
+              val inserted = repository.importVehicleFromSync(
                 VehicleEntity(
                   id = id,
                   workshopId = wid,
@@ -366,19 +368,18 @@ class DesktopServerSyncClient(
                   renavam = v.optString("renavam", "")
                 )
               )
-              pulledCount++
+              if (inserted) pulledCount++
             }
           }
 
           val localPartIds = repository.allPartsGlobal.first().map { it.id }.toSet()
           val remoteParts = pullRes.json.optJSONArray("parts") ?: JSONArray()
           for (i in 0 until remoteParts.length()) {
-            val p = remoteParts.getJSONObject(i)
+            val p = remoteParts.optJSONObject(i) ?: continue
             val id = p.optLong("id", 0L)
             val wid = p.optLong("workshop_id", 0L)
             if (id > 0L && wid > 0L && id !in localPartIds && (isSuperAdmin || wid == activeWorkshopId)) {
-              repository.savePart(
-                wid,
+              val inserted = repository.importPartFromSync(
                 PartEntity(
                   id = id,
                   workshopId = wid,
@@ -387,13 +388,68 @@ class DesktopServerSyncClient(
                   category = p.optString("category", ""),
                   brandApplication = p.optString("brand_application", ""),
                   unit = p.optString("unit", "UN"),
-                  costPrice = p.optDouble("cost_price", 0.0),
-                  salePrice = p.optDouble("sale_price", 0.0),
-                  currentStock = p.optDouble("current_stock", 0.0),
-                  minStock = p.optDouble("min_stock", 0.0)
+                  costPrice = p.optDouble("cost_price", 0.0).takeIf { it.isFinite() } ?: 0.0,
+                  salePrice = p.optDouble("sale_price", 0.0).takeIf { it.isFinite() } ?: 0.0,
+                  currentStock = p.optDouble("current_stock", 0.0).takeIf { it.isFinite() } ?: 0.0,
+                  minStock = p.optDouble("min_stock", 0.0).takeIf { it.isFinite() } ?: 0.0
                 )
               )
-              pulledCount++
+              if (inserted) pulledCount++
+            }
+          }
+
+          val localOrderIds = repository.allOrdersGlobal.first().map { it.id }.toSet()
+          val remoteOrders = pullRes.json.optJSONArray("orders") ?: JSONArray()
+          for (i in 0 until remoteOrders.length()) {
+            val o = remoteOrders.optJSONObject(i) ?: continue
+            val id = o.optLong("id", 0L)
+            val wid = o.optLong("workshop_id", 0L)
+            if (id > 0L && wid > 0L && id !in localOrderIds && (isSuperAdmin || wid == activeWorkshopId)) {
+              val entryDate = o.optLong("entry_date", System.currentTimeMillis())
+              val inserted = repository.importServiceOrderFromSync(
+                ServiceOrderEntity(
+                  id = id,
+                  workshopId = wid,
+                  orderNumber = o.optInt("order_number", 0),
+                  customerId = o.optLong("customer_id", 0L),
+                  vehicleId = o.optLong("vehicle_id", 0L),
+                  status = o.optString("status", "ORCAMENTO").ifBlank { "ORCAMENTO" },
+                  entryKm = o.optInt("entry_km", 0),
+                  entryDate = if (entryDate > 0L) entryDate else System.currentTimeMillis(),
+                  customerComplaint = o.optString("customer_complaint", ""),
+                  technicalDiagnosis = o.optString("technical_diagnosis", ""),
+                  generalDiscount = o.optDouble("general_discount", 0.0).takeIf { it.isFinite() } ?: 0.0,
+                  notes = o.optString("notes", "")
+                )
+              )
+              if (inserted) pulledCount++
+            }
+          }
+
+          val localTxIds = repository.allTransactionsGlobal.first().map { it.id }.toSet()
+          val remoteTxs = pullRes.json.optJSONArray("transactions") ?: JSONArray()
+          for (i in 0 until remoteTxs.length()) {
+            val tx = remoteTxs.optJSONObject(i) ?: continue
+            val id = tx.optLong("id", 0L)
+            val wid = tx.optLong("workshop_id", 0L)
+            if (id > 0L && wid > 0L && id !in localTxIds && (isSuperAdmin || wid == activeWorkshopId)) {
+              val dueDate = tx.optLong("due_date", System.currentTimeMillis())
+              val timestamp = tx.optLong("timestamp", System.currentTimeMillis())
+              val inserted = repository.importTransactionFromSync(
+                FinancialTransactionEntity(
+                  id = id,
+                  workshopId = wid,
+                  type = tx.optString("type", "RECEITA").ifBlank { "RECEITA" },
+                  category = tx.optString("category", "Geral"),
+                  description = tx.optString("description", ""),
+                  amount = tx.optDouble("amount", 0.0).takeIf { it.isFinite() } ?: 0.0,
+                  paymentMethod = PaymentMethod.PIX.name,
+                  status = tx.optString("status", "PENDENTE").ifBlank { "PENDENTE" },
+                  dueDate = if (dueDate > 0L) dueDate else System.currentTimeMillis(),
+                  timestamp = if (timestamp > 0L) timestamp else System.currentTimeMillis()
+                )
+              )
+              if (inserted) pulledCount++
             }
           }
 
@@ -401,10 +457,10 @@ class DesktopServerSyncClient(
             val localWsIds = repository.allWorkshops.first().map { it.id }.toSet()
             val remoteWs = pullRes.json.optJSONArray("workshops") ?: JSONArray()
             for (i in 0 until remoteWs.length()) {
-              val w = remoteWs.getJSONObject(i)
+              val w = remoteWs.optJSONObject(i) ?: continue
               val id = w.optLong("id", 0L)
               if (id > 0L && id !in localWsIds) {
-                repository.saveWorkshop(
+                val inserted = repository.importWorkshopFromSync(
                   WorkshopEntity(
                     id = id,
                     tradeName = w.optString("trade_name", ""),
@@ -417,7 +473,7 @@ class DesktopServerSyncClient(
                     active = w.optInt("active", 1) == 1
                   )
                 )
-                pulledCount++
+                if (inserted) pulledCount++
               }
             }
           }
@@ -430,7 +486,7 @@ class DesktopServerSyncClient(
 
     syncOutcome.onSuccess { (pushed, pulled) ->
       val now = System.currentTimeMillis()
-      prefs.edit().putLong(KEY_LAST_SYNC, now).apply()
+      prefs.edit { putLong(KEY_LAST_SYNC, now) }
       _state.value = _state.value.copy(
         isBusy = false,
         lastSyncAtMs = now,

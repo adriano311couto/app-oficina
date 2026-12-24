@@ -161,6 +161,15 @@ class DesktopWebServer(
       val remoteIp = sock.inetAddress?.hostAddress ?: "unknown"
 
       val req = readHttpRequest(input) ?: return
+      if (req.payloadTooLarge) {
+        writeJson(
+          output,
+          413,
+          "Payload Too Large",
+          JSONObject().put("message", "Requisição muito grande.")
+        )
+        return
+      }
       try {
         when {
           req.method == "GET" && (req.path == "/" || req.path == "/index.html") -> {
@@ -213,6 +222,7 @@ class DesktopWebServer(
 
   private suspend fun handleLogin(output: BufferedOutputStream, remoteIp: String, body: String) {
     val now = System.currentTimeMillis()
+    loginFailuresByIp.entries.removeIf { now >= it.value.second }
     val failInfo = loginFailuresByIp[remoteIp]
     if (failInfo != null && failInfo.first >= 8 && now < failInfo.second) {
       writeJson(
@@ -604,7 +614,8 @@ class DesktopWebServer(
     val method: String,
     val path: String,
     val headers: Map<String, String>,
-    val body: String
+    val body: String,
+    val payloadTooLarge: Boolean = false
   )
 
   private fun readHttpRequest(input: BufferedInputStream): ParsedHttpRequest? {
@@ -634,11 +645,14 @@ class DesktopWebServer(
       }
     }
 
-    val contentLen = (headers["content-length"]?.toIntOrNull() ?: 0).coerceIn(0, maxBodyBytes)
-    val bodyBytes = ByteArray(contentLen)
+    val declaredLen = headers["content-length"]?.toIntOrNull() ?: 0
+    if (declaredLen < 0 || declaredLen > maxBodyBytes) {
+      return ParsedHttpRequest(method, path, headers, "", payloadTooLarge = true)
+    }
+    val bodyBytes = ByteArray(declaredLen)
     var readTotal = 0
-    while (readTotal < contentLen) {
-      val r = input.read(bodyBytes, readTotal, contentLen - readTotal)
+    while (readTotal < declaredLen) {
+      val r = input.read(bodyBytes, readTotal, declaredLen - readTotal)
       if (r <= 0) break
       readTotal += r
     }

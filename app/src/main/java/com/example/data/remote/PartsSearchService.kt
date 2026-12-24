@@ -2,7 +2,8 @@ package com.example.data.remote
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -387,7 +388,10 @@ object PartsSearchService {
 
   fun openExternalUrl(context: Context, url: String) {
     runCatching {
-      val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+      val uri = url.trim().toUri()
+      val scheme = uri.scheme?.lowercase()
+      if (scheme != "http" && scheme != "https") return@runCatching
+      val intent = Intent(Intent.ACTION_VIEW, uri).apply {
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
       }
       context.startActivity(intent)
@@ -425,10 +429,9 @@ object PartsSearchService {
     val updated = (listOf(query) + current).take(MAX_RECENT)
     val arr = JSONArray()
     updated.forEach { arr.put(it.serialize()) }
-    context.getSharedPreferences(PREFS_RECENT, Context.MODE_PRIVATE)
-      .edit()
-      .putString(KEY_RECENT_LIST, arr.toString())
-      .apply()
+    context.getSharedPreferences(PREFS_RECENT, Context.MODE_PRIVATE).edit {
+      putString(KEY_RECENT_LIST, arr.toString())
+    }
     return updated
   }
 }

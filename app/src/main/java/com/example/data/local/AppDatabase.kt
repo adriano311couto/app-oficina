@@ -26,8 +26,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     ApprovalRequestEntity::class,
     AuditLogEntity::class
   ],
-  version = 7,
-  exportSchema = false
+  version = 8,
+  exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
   abstract fun workshopDao(): WorkshopDao
@@ -237,6 +237,44 @@ abstract class AppDatabase : RoomDatabase() {
       }
     }
 
+    private val MIGRATION_7_8 = object : Migration(7, 8) {
+      override fun migrate(db: SupportSQLiteDatabase) {
+        // Non-destructive indexes matching @Entity(indices = [...]) defaults
+        val indexStatements = listOf(
+          "CREATE INDEX IF NOT EXISTS `index_users_workshopId` ON `users` (`workshopId`)",
+          "CREATE INDEX IF NOT EXISTS `index_users_teamId` ON `users` (`teamId`)",
+          "CREATE INDEX IF NOT EXISTS `index_users_username` ON `users` (`username`)",
+          "CREATE INDEX IF NOT EXISTS `index_customers_workshopId` ON `customers` (`workshopId`)",
+          "CREATE INDEX IF NOT EXISTS `index_vehicles_workshopId` ON `vehicles` (`workshopId`)",
+          "CREATE INDEX IF NOT EXISTS `index_vehicles_customerId` ON `vehicles` (`customerId`)",
+          "CREATE INDEX IF NOT EXISTS `index_parts_workshopId` ON `parts` (`workshopId`)",
+          "CREATE INDEX IF NOT EXISTS `index_stock_movements_workshopId` ON `stock_movements` (`workshopId`)",
+          "CREATE INDEX IF NOT EXISTS `index_stock_movements_partId` ON `stock_movements` (`partId`)",
+          "CREATE INDEX IF NOT EXISTS `index_stock_movements_serviceOrderId` ON `stock_movements` (`serviceOrderId`)",
+          "CREATE INDEX IF NOT EXISTS `index_mechanics_workshopId` ON `mechanics` (`workshopId`)",
+          "CREATE INDEX IF NOT EXISTS `index_service_orders_workshopId` ON `service_orders` (`workshopId`)",
+          "CREATE INDEX IF NOT EXISTS `index_service_orders_customerId` ON `service_orders` (`customerId`)",
+          "CREATE INDEX IF NOT EXISTS `index_service_orders_vehicleId` ON `service_orders` (`vehicleId`)",
+          "CREATE INDEX IF NOT EXISTS `index_service_orders_mechanicId` ON `service_orders` (`mechanicId`)",
+          "CREATE INDEX IF NOT EXISTS `index_service_order_items_workshopId` ON `service_order_items` (`workshopId`)",
+          "CREATE INDEX IF NOT EXISTS `index_service_order_items_orderId` ON `service_order_items` (`orderId`)",
+          "CREATE INDEX IF NOT EXISTS `index_service_order_items_partId` ON `service_order_items` (`partId`)",
+          "CREATE INDEX IF NOT EXISTS `index_financial_transactions_workshopId` ON `financial_transactions` (`workshopId`)",
+          "CREATE INDEX IF NOT EXISTS `index_financial_transactions_serviceOrderId` ON `financial_transactions` (`serviceOrderId`)",
+          "CREATE INDEX IF NOT EXISTS `index_appointments_workshopId` ON `appointments` (`workshopId`)",
+          "CREATE INDEX IF NOT EXISTS `index_appointments_customerId` ON `appointments` (`customerId`)",
+          "CREATE INDEX IF NOT EXISTS `index_appointments_vehicleId` ON `appointments` (`vehicleId`)",
+          "CREATE INDEX IF NOT EXISTS `index_rescue_orders_workshopId` ON `rescue_orders` (`workshopId`)",
+          "CREATE INDEX IF NOT EXISTS `index_teams_workshopId` ON `teams` (`workshopId`)",
+          "CREATE INDEX IF NOT EXISTS `index_approval_requests_workshopId` ON `approval_requests` (`workshopId`)",
+          "CREATE INDEX IF NOT EXISTS `index_approval_requests_relatedOrderId` ON `approval_requests` (`relatedOrderId`)",
+          "CREATE INDEX IF NOT EXISTS `index_audit_logs_workshopId` ON `audit_logs` (`workshopId`)",
+          "CREATE INDEX IF NOT EXISTS `index_audit_logs_timestamp` ON `audit_logs` (`timestamp`)"
+        )
+        indexStatements.forEach { db.execSQL(it) }
+      }
+    }
+
     fun getInstance(context: Context): AppDatabase {
       return INSTANCE ?: synchronized(this) {
         val instance = Room.databaseBuilder(
@@ -250,7 +288,8 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_3_4,
             MIGRATION_4_5,
             MIGRATION_5_6,
-            MIGRATION_6_7
+            MIGRATION_6_7,
+            MIGRATION_7_8
           )
           .build()
         INSTANCE = instance

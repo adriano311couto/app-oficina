@@ -64,6 +64,7 @@ import com.example.ui.theme.RubyCrit
 import com.example.ui.theme.SteelBlue
 import com.example.ui.theme.VioletWait
 import com.example.util.Formatters
+import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.ceil
@@ -114,15 +115,17 @@ val ChartPalette = listOf(
   Color(0xFF6366F1)
 )
 
+private val chartsPtBrLocale: Locale = Locale.forLanguageTag("pt-BR")
+
 private fun formatCompactBrl(value: Double): String {
   val abs = kotlin.math.abs(value)
   val sign = if (value < 0) "-" else ""
   return when {
-    abs >= 1_000_000 -> "${sign}${String.format("%.1f", abs / 1_000_000).replace('.', ',')}M"
+    abs >= 1_000_000 -> "${sign}${String.format(chartsPtBrLocale, "%.1f", abs / 1_000_000)}M"
     abs >= 1_000 -> {
       val k = abs / 1_000
       if (k % 1.0 == 0.0) "${sign}${k.toInt()}k"
-      else "${sign}${String.format("%.1f", k).replace('.', ',')}k"
+      else "${sign}${String.format(chartsPtBrLocale, "%.1f", k)}k"
     }
     else -> "${sign}${abs.toInt()}"
   }
@@ -222,7 +225,7 @@ fun MonthlyBarComparisonChart(
                 fontWeight = FontWeight.Bold
               )
               Text(
-                text = if (sRev > 0) "Margem: ${String.format("%.1f", sMargin).replace('.', ',')}%" else "Sem receitas no mês",
+                text = if (sRev > 0) "Margem: ${String.format(chartsPtBrLocale, "%.1f", sMargin)}%" else "Sem receitas no mês",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
               )
@@ -685,7 +688,7 @@ fun CategoryDonutChart(
           color = activeSlice?.color ?: MaterialTheme.colorScheme.onSurface
         )
         Text(
-          text = if (activeSlice != null) "${String.format("%.1f", activeSlice.percent).replace('.', ',')}%"
+          text = if (activeSlice != null) "${String.format(chartsPtBrLocale, "%.1f", activeSlice.percent)}%"
           else "${slices.size} categoria(s)",
           style = MaterialTheme.typography.labelSmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -724,7 +727,7 @@ fun CategoryDonutChart(
               )
               Spacer(Modifier.width(8.dp))
               Text(
-                text = "${Formatters.brl(slice.amount)} (${String.format("%.0f", slice.percent)}%)",
+                text = "${Formatters.brl(slice.amount)} (${String.format(chartsPtBrLocale, "%.0f", slice.percent)}%)",
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
@@ -780,7 +783,7 @@ fun PaymentMethodBreakdownCard(
                 fontWeight = FontWeight.Medium
               )
               Text(
-                "${Formatters.brl(item.amount)} • ${String.format("%.0f", item.percent)}%",
+                "${Formatters.brl(item.amount)} • ${String.format(chartsPtBrLocale, "%.0f", item.percent)}%",
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.Bold
               )

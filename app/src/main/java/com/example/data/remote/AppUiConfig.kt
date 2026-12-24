@@ -2,6 +2,7 @@ package com.example.data.remote
 
 import androidx.annotation.Keep
 import androidx.compose.ui.graphics.Color
+import androidx.core.graphics.toColorInt
 import com.example.data.model.ThemeMode
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentSnapshot
@@ -152,7 +153,7 @@ data class AppUiConfig(
       val clean = normalizeHex(hex, "").removePrefix("#")
       if (clean.length != 6) return fallback
       return runCatching {
-        Color(android.graphics.Color.parseColor("#$clean"))
+        Color("#$clean".toColorInt())
       }.getOrDefault(fallback)
     }
 

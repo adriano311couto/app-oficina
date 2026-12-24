@@ -1,6 +1,7 @@
 package com.example.data.remote
 
 import android.content.Context
+import androidx.core.content.edit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -654,10 +655,9 @@ object DefectSearchService {
     val updated = (listOf(query) + current).take(MAX_RECENT)
     val arr = JSONArray()
     updated.forEach { arr.put(it.serialize()) }
-    context.getSharedPreferences(PREFS_RECENT, Context.MODE_PRIVATE)
-      .edit()
-      .putString(KEY_RECENT_LIST, arr.toString())
-      .apply()
+    context.getSharedPreferences(PREFS_RECENT, Context.MODE_PRIVATE).edit {
+      putString(KEY_RECENT_LIST, arr.toString())
+    }
     return updated
   }
 }

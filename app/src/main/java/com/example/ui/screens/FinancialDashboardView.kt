@@ -318,7 +318,7 @@ fun FinancialDashboardView(
                     modifier = Modifier.size(16.dp)
                   )
                   Text(
-                    text = "${String.format("%.1f", marginPercent).replace('.', ',')}%",
+                    text = "${String.format(Locale.forLanguageTag("pt-BR"), "%.1f", marginPercent)}%",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     color = profitColor
@@ -331,7 +331,7 @@ fun FinancialDashboardView(
               val isUp = revGrowthPct >= 0.0
               val growthColor = if (isUp) EmeraldOk else RubyCrit
               Text(
-                text = "${if (isUp) "+" else ""}${String.format("%.1f", revGrowthPct).replace('.', ',')}% nas receitas do mês atual vs. mês anterior",
+                text = "${if (isUp) "+" else ""}${String.format(Locale.forLanguageTag("pt-BR"), "%.1f", revGrowthPct)}% nas receitas do mês atual vs. mês anterior",
                 style = MaterialTheme.typography.bodySmall,
                 color = growthColor,
                 fontWeight = FontWeight.SemiBold

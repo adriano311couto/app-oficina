@@ -198,8 +198,8 @@ private fun ReportsContent(
   }
 
   val topMechanics = remember(nonCancelled) {
-    nonCancelled.filter { it.mechanic != null }
-      .groupBy { it.mechanic!!.name }
+    nonCancelled.mapNotNull { full -> full.mechanic?.let { it.name to full } }
+      .groupBy({ it.first }, { it.second })
       .mapValues { (_, list) ->
         Triple(list.size, list.sumOf { it.laborTotal }, list.sumOf { it.mechanicCommission })
       }

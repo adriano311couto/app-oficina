@@ -494,7 +494,10 @@ fun MechanicFormDialog(
   var phone by remember { mutableStateOf(existing?.phone.orEmpty()) }
   var specialty by remember { mutableStateOf(existing?.specialty ?: "Revisão Geral") }
   var commission by remember { mutableStateOf((existing?.commissionPercent ?: 30.0).toString()) }
-  var hourlyRate by remember { mutableStateOf(if ((existing?.hourlyRate ?: 0.0) > 0) existing!!.hourlyRate.toString() else "") }
+  var hourlyRate by remember {
+    val initialRate = existing?.hourlyRate ?: 0.0
+    mutableStateOf(if (initialRate > 0.0) initialRate.toString() else "")
+  }
   var active by remember { mutableStateOf(existing?.active ?: true) }
   var notes by remember { mutableStateOf(existing?.notes.orEmpty()) }
   var error by remember { mutableStateOf<String?>(null) }

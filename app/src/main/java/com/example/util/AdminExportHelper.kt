@@ -11,6 +11,8 @@ import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import android.widget.Toast
 import androidx.core.content.FileProvider
+import androidx.core.graphics.toColorInt
+import androidx.core.net.toUri
 import com.example.data.local.AuditLogEntity
 import com.example.data.local.FinancialTransactionEntity
 import com.example.data.local.ServiceOrderFull
@@ -20,6 +22,7 @@ import com.example.data.model.OsStatus
 import com.example.data.model.UserRole
 import java.io.File
 import java.io.FileOutputStream
+import java.util.Locale
 
 object AdminExportHelper {
 
@@ -54,7 +57,7 @@ object AdminExportHelper {
 
   fun sendCredentialsEmail(context: Context, email: String, subject: String, body: String) {
     val intent = Intent(Intent.ACTION_SENDTO).apply {
-      data = Uri.parse("mailto:${Uri.encode(email.trim())}")
+      data = "mailto:${Uri.encode(email.trim())}".toUri()
       putExtra(Intent.EXTRA_EMAIL, arrayOf(email.trim()))
       putExtra(Intent.EXTRA_SUBJECT, subject)
       putExtra(Intent.EXTRA_TEXT, body)
@@ -160,8 +163,8 @@ object AdminExportHelper {
           csvCell(f.vehicle?.let { Formatters.formatPlate(it.plate) } ?: "-"),
           csvCell(f.mechanic?.name ?: "-"),
           csvCell(Formatters.dateTime(f.order.entryDate)),
-          csvCell(String.format("%.2f", f.total)),
-          csvCell(String.format("%.2f", f.order.generalDiscount))
+          csvCell(String.format(Locale.US, "%.2f", f.total)),
+          csvCell(String.format(Locale.US, "%.2f", f.order.generalDiscount))
         ).joinToString(";")
       )
     }
@@ -183,22 +186,22 @@ object AdminExportHelper {
       var page = pdf.startPage(pageInfo)
       var canvas = page.canvas
 
-      val headerPaint = Paint().apply { color = Color.parseColor("#0F172A") }
-      val accentPaint = Paint().apply { color = Color.parseColor("#EA580C") }
+      val headerPaint = Paint().apply { color = "#0F172A".toColorInt() }
+      val accentPaint = Paint().apply { color = "#EA580C".toColorInt() }
       val whiteTitle = Paint().apply {
         color = Color.WHITE
         textSize = 18f
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
       }
-      val whiteSub = Paint().apply { color = Color.parseColor("#CBD5E1"); textSize = 9.5f }
+      val whiteSub = Paint().apply { color = "#CBD5E1".toColorInt(); textSize = 9.5f }
       val bold = Paint().apply {
-        color = Color.parseColor("#0F172A")
+        color = "#0F172A".toColorInt()
         textSize = 10.5f
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
       }
-      val body = Paint().apply { color = Color.parseColor("#1E293B"); textSize = 9.5f }
-      val muted = Paint().apply { color = Color.parseColor("#64748B"); textSize = 8.5f }
-      val line = Paint().apply { color = Color.parseColor("#CBD5E1"); strokeWidth = 1f }
+      val body = Paint().apply { color = "#1E293B".toColorInt(); textSize = 9.5f }
+      val muted = Paint().apply { color = "#64748B".toColorInt(); textSize = 8.5f }
+      val line = Paint().apply { color = "#CBD5E1".toColorInt(); strokeWidth = 1f }
 
       fun drawHeader() {
         canvas.drawRect(0f, 0f, 595f, 82f, headerPaint)

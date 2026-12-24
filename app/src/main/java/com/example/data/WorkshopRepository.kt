@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import java.security.SecureRandom
+import java.util.Locale
 
 enum class RecoveryChannel(val label: String) {
   EMAIL("E-mail"),
@@ -346,7 +347,8 @@ class WorkshopRepository(private val dao: WorkshopDao) {
       )
     )
 
-    val createdUser = dao.getUserById(userId)!!
+    val createdUser = dao.getUserById(userId)
+      ?: return Result.failure(IllegalStateException("Não foi possível carregar a conta recém-criada."))
     saveLastLoggedUserId(createdUser.id, createdUser.sessionVersion)
 
     logAudit(
@@ -656,7 +658,14 @@ class WorkshopRepository(private val dao: WorkshopDao) {
       ?: return Result.failure(IllegalArgumentException("Usuário não encontrado."))
     val newSalt = SecurityHelper.generateSalt()
     val newHash = SecurityHelper.hashPassword(newPassword, newSalt)
-    dao.updateUser(user.copy(passwordSalt = newSalt, passwordHash = newHash))
+    dao.updateUser(
+      user.copy(
+        passwordSalt = newSalt,
+        passwordHash = newHash,
+        mustChangePassword = false,
+        sessionVersion = user.sessionVersion + 1
+      )
+    )
     activeRecoveryToken = null
     return Result.success(user.username)
   }
@@ -1063,7 +1072,7 @@ class WorkshopRepository(private val dao: WorkshopDao) {
       action = if (approved) "APROVAR_SOLICITACAO" else "REJEITAR_SOLICITACAO",
       module = "APROVACOES",
       targetLabel = request.title,
-      details = "Tipo: ${request.type} • Valor: R$ ${String.format("%.2f", request.requestedValue)} • Obs.: ${note.ifBlank { "-" }}"
+      details = "Tipo: ${request.type} • Valor: R$ ${String.format(Locale.forLanguageTag("pt-BR"), "%.2f", request.requestedValue)} • Obs.: ${note.ifBlank { "-" }}"
     )
   }
 
@@ -1103,6 +1112,7 @@ class WorkshopRepository(private val dao: WorkshopDao) {
   suspend fun clearAllDataForWorkshop(workshopId: Long) {
     dao.clearServiceOrderItemsByWorkshop(workshopId)
     dao.clearServiceOrdersByWorkshop(workshopId)
+    dao.clearRescueOrdersByWorkshop(workshopId)
     dao.clearStockMovementsByWorkshop(workshopId)
     dao.clearTransactionsByWorkshop(workshopId)
     dao.clearAppointmentsByWorkshop(workshopId)
@@ -1258,9 +1268,10 @@ class WorkshopRepository(private val dao: WorkshopDao) {
       normalizedItems.filter {
         it.itemType == OsItemType.PECA.name && !it.suppliedByCustomer && it.partId != null
       }.forEach { item ->
+        val partId = item.partId ?: return@forEach
         recordStockMovement(
           workshopId = workshopId,
-          partId = item.partId!!,
+          partId = partId,
           type = StockMoveType.SAIDA_OS,
           quantity = item.quantity,
           note = "Baixa automática - OS #$savedNum",
@@ -1332,6 +1343,25 @@ class WorkshopRepository(private val dao: WorkshopDao) {
   }
 
   suspend fun deleteTransaction(tx: FinancialTransactionEntity) = dao.deleteTransaction(tx)
+
+  // Additive sync imports (INSERT OR IGNORE: never overwrites or deletes local records)
+  suspend fun importWorkshopFromSync(workshop: WorkshopEntity): Boolean =
+    dao.insertWorkshopIgnore(workshop) != -1L
+
+  suspend fun importCustomerFromSync(customer: CustomerEntity): Boolean =
+    dao.insertCustomerIgnore(customer) != -1L
+
+  suspend fun importVehicleFromSync(vehicle: VehicleEntity): Boolean =
+    dao.insertVehicleIgnore(vehicle) != -1L
+
+  suspend fun importPartFromSync(part: PartEntity): Boolean =
+    dao.insertPartIgnore(part) != -1L
+
+  suspend fun importServiceOrderFromSync(order: ServiceOrderEntity): Boolean =
+    dao.insertServiceOrderIgnore(order) != -1L
+
+  suspend fun importTransactionFromSync(tx: FinancialTransactionEntity): Boolean =
+    dao.insertTransactionIgnore(tx) != -1L
 
   // Appointments
   suspend fun saveAppointment(workshopId: Long, appointment: AppointmentEntity): Long {
@@ -1423,7 +1453,7 @@ class WorkshopRepository(private val dao: WorkshopDao) {
   suspend fun buildGlobalBackupJson(actor: UserEntity?): String {
     val root = org.json.JSONObject()
     root.put("app", "AutoGest Painel Administrativo")
-    root.put("schemaVersion", 6)
+    root.put("schemaVersion", 8)
     root.put("exportedAt", System.currentTimeMillis())
     root.put("exportedBy", actor?.fullName ?: "Administrador")
     root.put(

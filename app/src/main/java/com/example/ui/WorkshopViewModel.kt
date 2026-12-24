@@ -41,6 +41,7 @@ import com.example.server.DesktopServerState
 import com.example.server.DesktopWebServer
 import com.example.ui.components.TrialSignupRequest
 import com.example.util.ServerTimeProvider
+import java.util.Locale
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -830,7 +831,7 @@ class WorkshopViewModel(application: Application) : AndroidViewModel(application
         action = "NOVA_SOLICITACAO",
         module = "APROVACOES",
         targetLabel = filled.title,
-        details = "Tipo: ${filled.type} • Valor: R$ ${String.format("%.2f", filled.requestedValue)}"
+        details = "Tipo: ${filled.type} • Valor: R$ ${String.format(Locale.forLanguageTag("pt-BR"), "%.2f", filled.requestedValue)}"
       )
       showMessage("Solicitação enviada para a central de aprovações.")
     }
@@ -1016,7 +1017,7 @@ class WorkshopViewModel(application: Application) : AndroidViewModel(application
         action = if (part.id == 0L) "CADASTRAR_PECA" else "EDITAR_PECA",
         module = "ESTOQUE",
         targetLabel = "${part.name} (${part.sku})",
-        details = "Estoque: ${part.currentStock} • Venda: R$ ${String.format("%.2f", part.salePrice)}"
+        details = "Estoque: ${part.currentStock} • Venda: R$ ${String.format(Locale.forLanguageTag("pt-BR"), "%.2f", part.salePrice)}"
       )
       showMessage(if (part.id == 0L) "Peça cadastrada no estoque." else "Peça atualizada.")
     }
@@ -1098,7 +1099,7 @@ class WorkshopViewModel(application: Application) : AndroidViewModel(application
         action = if (order.id == 0L) "CRIAR_OS" else "EDITAR_OS",
         module = "ORDENS_SERVICO",
         targetLabel = "OS #${if (order.orderNumber > 0) order.orderNumber else savedId}",
-        details = "Status: ${order.status} • Itens: ${items.size} • Total: R$ ${String.format("%.2f", (subtotal - order.generalDiscount).coerceAtLeast(0.0))} • Desc.: R$ ${String.format("%.2f", order.generalDiscount)}"
+        details = "Status: ${order.status} • Itens: ${items.size} • Total: R$ ${String.format(Locale.forLanguageTag("pt-BR"), "%.2f", (subtotal - order.generalDiscount).coerceAtLeast(0.0))} • Desc.: R$ ${String.format(Locale.forLanguageTag("pt-BR"), "%.2f", order.generalDiscount)}"
       )
       onSaved()
     }
@@ -1149,7 +1150,7 @@ class WorkshopViewModel(application: Application) : AndroidViewModel(application
         action = if (tx.id == 0L) "LANCAR_FINANCEIRO" else "EDITAR_FINANCEIRO",
         module = "FINANCEIRO",
         targetLabel = tx.description,
-        details = "${tx.type} • ${tx.status} • R$ ${String.format("%.2f", tx.amount)}"
+        details = "${tx.type} • ${tx.status} • R$ ${String.format(Locale.forLanguageTag("pt-BR"), "%.2f", tx.amount)}"
       )
       showMessage(if (tx.id == 0L) "Lançamento salvo." else "Lançamento atualizado.")
     }
@@ -1163,7 +1164,7 @@ class WorkshopViewModel(application: Application) : AndroidViewModel(application
         action = "EXCLUIR_FINANCEIRO",
         module = "FINANCEIRO",
         targetLabel = tx.description,
-        details = "${tx.type} • R$ ${String.format("%.2f", tx.amount)}"
+        details = "${tx.type} • R$ ${String.format(Locale.forLanguageTag("pt-BR"), "%.2f", tx.amount)}"
       )
       repository.deleteTransaction(tx)
       showMessage("Lançamento removido.")
